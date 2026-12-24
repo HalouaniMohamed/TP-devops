@@ -1,78 +1,45 @@
-# 🛠️ Projet DevOps - Microservices Spring Boot
+# Java microservices CI pipeline
 
-## 📦 Description
+A CI pipeline, Docker images, a Compose file and Kubernetes manifests for a small shop made of three services.
 
-Ce projet est une application composée de 3 microservices Java Spring Boot :
+> The application code comes from Daniel Bryant's [oreilly-docker-java-shopping](https://github.com/danielbryantuk/oreilly-docker-java-shopping). This repository is about the delivery part: GitHub Actions, Docker and Compose. It started as a DevOps course project in April 2025.
 
-- `shopfront` : point d'entrée principal de l'application.
-- `productcatalogue` : gère le catalogue des produits.
-- `stockmanager` : gère les stocks des produits.
+## Services
 
-L’objectif est de mettre en œuvre une chaîne DevOps complète avec :
-- Docker
-- GitHub Actions pour CI/CD
-- Docker Compose pour l’orchestration
-- Gestion de tags Git dynamiques
+| Service | Role | Port |
+|---|---|---|
+| `shopfront` | Web page, calls the two other services | 8010 |
+| `productcatalogue` | Product list | 8020 |
+| `stockmanager` | Stock levels | 8030 |
 
----
+## Run it
 
-## 🚀 Lancement de l'application
-
-### 1. Prérequis
-
-- Docker
-- Docker Compose
-- Git
-
-### 2. Cloner le projet
+You need Docker only. Maven and Java run inside the build.
 
 ```bash
-git clone https://github.com/HalouaniMohamed/TP-devops.git
-cd TP-devops
+docker compose up --build
 ```
 
-### 3. Lancer les services avec Docker Compose
-```bash
-docker-compose up --build
-```
-Les microservices seront accessibles sur :
+Then open http://localhost:8010.
 
-- shopfront : http://localhost:8010
+## Pipeline
 
-- productcatalogue : http://localhost:8020
+GitHub Actions builds the three services in parallel.
 
-- stockmanager : http://localhost:8030
+1. The Docker build runs the Maven tests. A failed test stops the pipeline.
+2. A pull request stops here.
+3. A push to `master` sends the image to Docker Hub, with the commit SHA as its tag. An older version is then always available.
 
+## Faults found and repaired
 
-Les images sont poussées vers Docker Hub :
+| Symptom | Cause | Repair |
+|---|---|---|
+| The page did not open on port 8010 | Compose sent traffic to port 8080, but the application listens on 8010 | Correct port mapping |
+| The images did not build | The base image `openjdk:8-jre` is no longer on Docker Hub | `eclipse-temurin:8-jre` |
+| The build failed on a clean copy | The Dockerfile expected a `.jar` file that nobody had built | Multi-stage build |
+| Kubernetes would restart `stockmanager` again and again | The liveness probe called `/health`, but this Spring Boot version uses `/actuator/health` | Correct probe path |
 
-- halouani/shopfront
+## Limits
 
-- halouani/productcatalogue
-
-- halouani/stockmanager
-
-🔄 Intégration Continue (CI)
-À chaque push sur la branche master :
-
-    - Le projet est compilé (mvn clean install)
-
-    - Une image Docker est construite et poussée
-
-    - Un tag Git est généré automatiquement (ex: v1.0.1)
-
-    - Une simulation de déploiement est affichée
-
-
-
-### ❗ Problèmes rencontrés
-    - Erreur de version Java dans GitHub Actions** : le script CI utilisait une version de Java incompatible avec le projet. Résolu en définissant la bonne version (temurin avec java-version: 8).
-    - Erreur de chemin dans le Dockerfile : au début, les chemins relatifs dans le `Dockerfile` ne pointaient pas correctement vers les fichiers `.jar` générés par Maven. J’ai corrigé ça en ajustant le `COPY` pour viser le bon dossier `target/`.
-
-          
-### ✅ À faire fonctionner
-
-docker-compose up
-
-Ensuite, ouvrir localhost:8010 dans votre navigateur pour tester le microservice principal.
-
+- The pipeline does not deploy to a server.
+- The Kubernetes manifests use the `latest` tag, and were not tested on a cluster after the repair.
