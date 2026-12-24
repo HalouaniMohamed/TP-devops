@@ -50,3 +50,8 @@ buildNumber.properties
 .project
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
+
+### IDE and generated reports ###
+.idea/
+*.iml
+**/build/
