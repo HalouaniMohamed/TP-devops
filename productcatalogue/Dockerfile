@@ -1,14 +1,17 @@
-FROM maven:3.9-eclipse-temurin-8 AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
+# The libraries change less often than the code, so they get their own cached layer.
 COPY pom.xml .
+RUN mvn -B dependency:go-offline
+COPY product-catalogue.yml .
 COPY src ./src
-RUN mvn -B clean package
+RUN mvn -B package
 
-FROM eclipse-temurin:8-jre
+FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system app
-COPY --from=build /src/target/productcatalogue-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /src/target/app.jar app.jar
 COPY product-catalogue.yml app-config.yml
-USER app
+# A numeric user, because Kubernetes "runAsNonRoot" cannot check a name.
+USER 10001
 EXPOSE 8020
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar", "server", "app-config.yml"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar", "server", "app-config.yml"]

@@ -1,10 +1,12 @@
 version: 1.0-SNAPSHOT
- 
 
 server:
   applicationConnectors:
-  - type: http
-    port: 8020
+    - type: http
+      port: 8020
+  # Health checks and metrics, separate from the public port.
+  # Dropwizard opens this port on 127.0.0.1 by default. The kubelet calls it from outside the pod.
   adminConnectors:
-  - type: http
-    port: 8025
+    - type: http
+      port: 8025
+      bindHost: 0.0.0.0
