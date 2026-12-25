@@ -1,39 +1,26 @@
 package uk.co.danielbryant.djshopping.shopfront.repo;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
+
 import uk.co.danielbryant.djshopping.shopfront.services.dto.ProductDTO;
 
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
+/** Without the catalogue there is nothing to show, so an error here goes up to the caller. */
 @Component
 public class ProductRepo {
 
-    @Value("${productCatalogueUri}")
-    private String productCatalogueUri;
+    private final RestClient client;
 
-    @Autowired
-    @Qualifier(value = "stdRestTemplate")
-    private RestTemplate restTemplate;
+    public ProductRepo(RestClient.Builder builder, @Value("${productCatalogueUri}") String productCatalogueUri) {
+        this.client = builder.baseUrl(productCatalogueUri).build();
+    }
 
-
-    public Map<String, ProductDTO> getProductDTOs() {
-        ResponseEntity<List<ProductDTO>> productCatalogueResponse =
-                restTemplate.exchange(productCatalogueUri + "/products",
-                        HttpMethod.GET, null, new ParameterizedTypeReference<List<ProductDTO>>() {
-                        });
-        List<ProductDTO> productDTOs = productCatalogueResponse.getBody();
-
-        return productDTOs.stream()
-                .collect(Collectors.toMap(ProductDTO::getId, Function.identity()));
+    public List<ProductDTO> getProducts() {
+        return client.get().uri("/products").retrieve()
+                .body(new ParameterizedTypeReference<>() { });
     }
 }

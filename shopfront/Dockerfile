@@ -1,13 +1,15 @@
-FROM maven:3.9-eclipse-temurin-8 AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
+# The libraries change less often than the code, so they get their own cached layer.
 COPY pom.xml .
+RUN mvn -B dependency:go-offline
 COPY src ./src
-RUN mvn -B clean package
+RUN mvn -B package
 
-FROM eclipse-temurin:8-jre
+FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system app
-COPY --from=build /src/target/shopfront-0.0.1-SNAPSHOT.jar app.jar
-USER app
+COPY --from=build /src/target/app.jar app.jar
+# A numeric user, because Kubernetes "runAsNonRoot" cannot check a name.
+USER 10001
 EXPOSE 8010
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
