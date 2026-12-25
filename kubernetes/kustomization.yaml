@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - productcatalogue-service.yaml
+  - stockmanager-service.yaml
+  - shopfront-service.yaml
+
+# The version of each image is set here only. "local" is the tag that Compose builds.
+images:
+  - name: halouani/productcatalogue
+    newTag: local
+  - name: halouani/stockmanager
+    newTag: local
+  - name: halouani/shopfront
+    newTag: local
