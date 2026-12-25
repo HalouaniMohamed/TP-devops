@@ -1,0 +1,22 @@
+# Old libraries were the main problem of this repository, so GitHub now proposes updates.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directories: [/shopfront, /stockmanager, /productcatalogue]
+    schedule:
+      interval: monthly
+    groups:
+      libraries:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: [/shopfront, /stockmanager, /productcatalogue]
+    schedule:
+      interval: monthly
+    ignore:
+      # Changing the Java version is a decision, not a routine update.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

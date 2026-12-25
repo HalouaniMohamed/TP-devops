@@ -8,31 +8,75 @@ on:
 permissions:
   contents: read
 
-jobs:
-  image:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        service: [shopfront, productcatalogue, stockmanager]
-    steps:
-      - uses: actions/checkout@v4
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-      # The Dockerfile runs the Maven tests, so a failed test stops the build here.
-      - name: Test and build the image
-        run: docker build -t "halouani/${{ matrix.service }}:${{ github.sha }}" "./${{ matrix.service }}"
+jobs:
+  # One job on purpose: the images that are published are the same files that were tested.
+  build-test-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Dockerfiles run the Maven tests, so a failed test stops the build here.
+      - name: Build the images and run the tests
+        run: docker compose build
+
+      - name: Try the shop with Compose
+        run: |
+          docker compose up --detach
+          scripts/smoke-test.sh http://localhost:8010
+
+      - name: Try the shop without its stock service
+        run: |
+          docker compose stop stockmanager
+          scripts/smoke-test.sh http://localhost:8010 degraded
+
+      - name: Show the Compose logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop Compose
+        if: always()
+        run: docker compose down
+
+      # kind (Kubernetes in Docker) is already installed on the GitHub runner.
+      - name: Deploy to a temporary Kubernetes cluster
+        run: |
+          kind create cluster --name shop --wait 120s
+          kind load docker-image --name shop \
+            halouani/shopfront:local halouani/productcatalogue:local halouani/stockmanager:local
+          kubectl apply --kustomize kubernetes
+          kubectl wait --for=condition=Available deployment --all --timeout=180s
+
+      - name: Try the shop on Kubernetes
+        run: |
+          kubectl port-forward service/shopfront 9010:8010 &
+          scripts/smoke-test.sh http://localhost:9010
+
+      - name: Show the Kubernetes state
+        if: failure()
+        run: |
+          kubectl get pods --output wide || true
+          kubectl describe pods || true
+          kubectl logs --selector 'app in (shopfront, productcatalogue, stockmanager)' --tail 100 || true
 
       - name: Log in to Docker Hub
         if: github.event_name == 'push'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Push the image
+      - name: Publish the tested images
         if: github.event_name == 'push'
         run: |
-          image="halouani/${{ matrix.service }}"
-          docker tag "$image:${{ github.sha }}" "$image:latest"
-          docker push "$image:${{ github.sha }}"
-          docker push "$image:latest"
+          for service in shopfront productcatalogue stockmanager; do
+            image="halouani/$service"
+            for tag in "$GITHUB_SHA" latest; do
+              docker tag "$image:local" "$image:$tag"
+              docker push "$image:$tag"
+            done
+          done
