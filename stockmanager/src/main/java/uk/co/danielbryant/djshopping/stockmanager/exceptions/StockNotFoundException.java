@@ -1,15 +1,12 @@
 package uk.co.danielbryant.djshopping.stockmanager.exceptions;
 
-public class StockNotFoundException extends Exception {
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
-    public StockNotFoundException() {
-    }
+@ResponseStatus(HttpStatus.NOT_FOUND)
+public class StockNotFoundException extends RuntimeException {
 
-    public StockNotFoundException(String message) {
-        super(message);
-    }
-
-    public StockNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+    public StockNotFoundException(String productId) {
+        super("No stock for product " + productId);
     }
 }
