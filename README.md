@@ -77,4 +77,3 @@ The upgrade from Java 8, Spring Boot 1.5 and 2.3 and Dropwizard 1.3 to Java 21, 
 
 - Original application: Daniel Bryant.
 - Started as a DevOps course project in April 2025.
-- The upgrade, the tests and the pipeline were made with the help of Claude. The commits show it.
